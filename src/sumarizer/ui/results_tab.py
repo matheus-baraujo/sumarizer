@@ -5,6 +5,13 @@ from collections.abc import Callable
 import customtkinter as ctk
 
 from sumarizer.models.session import Session, SessionStatus
+from sumarizer.ui.theme import (
+    PRIMARY_BTN,
+    SECONDARY_BTN,
+    TEXT_MUTED,
+    TEXT_PRIMARY,
+    status_color,
+)
 
 
 class ResultsTab(ctk.CTkFrame):
@@ -15,7 +22,7 @@ class ResultsTab(ctk.CTkFrame):
         on_export: Callable[[], None],
         on_rename_speaker: Callable[[str, str], None],
     ) -> None:
-        super().__init__(master)
+        super().__init__(master, fg_color="transparent")
         self._on_process = on_process
         self._on_export = on_export
         self._on_rename_speaker = on_rename_speaker
@@ -28,27 +35,34 @@ class ResultsTab(ctk.CTkFrame):
         top.grid(row=0, column=0, sticky="ew", padx=10, pady=10)
         top.grid_columnconfigure(2, weight=1)
 
-        self.process_btn = ctk.CTkButton(top, text="Process", command=self._on_process)
+        self.process_btn = ctk.CTkButton(
+            top, text="Process", command=self._on_process, **PRIMARY_BTN
+        )
         self.process_btn.grid(row=0, column=0, padx=5)
-        self.export_btn = ctk.CTkButton(top, text="Export", command=self._on_export)
+        self.export_btn = ctk.CTkButton(
+            top, text="Export", command=self._on_export, **SECONDARY_BTN
+        )
         self.export_btn.grid(row=0, column=1, padx=5)
 
         self.progress = ctk.CTkProgressBar(top)
         self.progress.grid(row=0, column=2, padx=10, sticky="ew")
         self.progress.set(0)
-        self.progress_label = ctk.CTkLabel(top, text="")
+        self.progress_label = ctk.CTkLabel(top, text="", text_color=TEXT_MUTED)
         self.progress_label.grid(row=0, column=3, padx=5)
 
         rename_frame = ctk.CTkFrame(self, fg_color="transparent")
         rename_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=5)
-        ctk.CTkLabel(rename_frame, text="Rename speaker").grid(row=0, column=0, padx=5)
+        ctk.CTkLabel(rename_frame, text="Rename speaker", text_color=TEXT_MUTED).grid(
+            row=0, column=0, padx=5
+        )
         self.from_entry = ctk.CTkEntry(rename_frame, placeholder_text="SPEAKER_00", width=120)
         self.from_entry.grid(row=0, column=1, padx=5)
         self.to_entry = ctk.CTkEntry(rename_frame, placeholder_text="DM", width=120)
         self.to_entry.grid(row=0, column=2, padx=5)
-        ctk.CTkButton(rename_frame, text="Apply", command=self._apply_rename, width=80).grid(
-            row=0, column=3, padx=5
+        self.apply_btn = ctk.CTkButton(
+            rename_frame, text="Apply", command=self._apply_rename, width=80, **SECONDARY_BTN
         )
+        self.apply_btn.grid(row=0, column=3, padx=5)
 
         self.tabs = ctk.CTkTabview(self)
         self.tabs.grid(row=2, column=0, sticky="nsew", padx=10, pady=10)
@@ -57,8 +71,18 @@ class ResultsTab(ctk.CTkFrame):
         self.summary_box = ctk.CTkTextbox(self.tabs.add("Summary"))
         self.summary_box.pack(fill="both", expand=True)
 
-        self.info_label = ctk.CTkLabel(self, text="No session selected", anchor="w")
-        self.info_label.grid(row=3, column=0, sticky="ew", padx=12, pady=8)
+        info = ctk.CTkFrame(self, fg_color="transparent")
+        info.grid(row=3, column=0, sticky="ew", padx=12, pady=8)
+        self.info_title = ctk.CTkLabel(info, text="No session selected", anchor="w", text_color=TEXT_PRIMARY)
+        self.info_title.pack(side="left")
+        self.info_sep1 = ctk.CTkLabel(info, text="  ·  ", text_color=TEXT_MUTED)
+        self.info_sep1.pack(side="left")
+        self.info_status = ctk.CTkLabel(info, text="", anchor="w", text_color=TEXT_MUTED)
+        self.info_status.pack(side="left")
+        self.info_sep2 = ctk.CTkLabel(info, text="  ·  ", text_color=TEXT_MUTED)
+        self.info_sep2.pack(side="left")
+        self.info_duration = ctk.CTkLabel(info, text="", anchor="w", text_color=TEXT_MUTED)
+        self.info_duration.pack(side="left")
 
         self.pack(fill="both", expand=True)
 
@@ -66,8 +90,10 @@ class ResultsTab(ctk.CTkFrame):
         self._session = session
         meta = session.metadata
 
-        self.info_label.configure(
-            text=f"{meta.title} | {meta.status.value} | {meta.duration_seconds:.0f}s"
+        self.info_title.configure(text=meta.title, text_color=TEXT_PRIMARY)
+        self.info_status.configure(text=meta.status.value, text_color=status_color(meta.status))
+        self.info_duration.configure(
+            text=f"{meta.duration_seconds:.0f}s", text_color=TEXT_MUTED
         )
 
         transcript_text = ""
@@ -96,7 +122,7 @@ class ResultsTab(ctk.CTkFrame):
 
     def set_processing(self, active: bool, pct: float, message: str) -> None:
         self.progress.set(max(0.0, min(1.0, pct)))
-        self.progress_label.configure(text=message)
+        self.progress_label.configure(text=message, text_color=TEXT_MUTED)
         state = "disabled" if active else "normal"
         self.process_btn.configure(state=state)
 

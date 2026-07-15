@@ -20,7 +20,7 @@ All processing runs on-device. No paid APIs.
 | Transcription | WhisperX / faster-whisper (CPU, int8) |
 | Diarization | pyannote speaker-diarization-community-1 |
 | Summarization | Ollama @ 127.0.0.1:11434 |
-| UI | CustomTkinter |
+| UI | CustomTkinter (dark theme Discord-inspired: slate + Blurple) |
 
 ## Hardware target
 
@@ -33,6 +33,12 @@ All processing runs on-device. No paid APIs.
 ```
 Sumarizer/
 ├── src/sumarizer/         # Application code
+│   └── ui/
+│       ├── theme.py       # Color tokens + button variants
+│       ├── themes/
+│       │   └── sumarizer.json  # CustomTkinter color theme
+│       └── widgets/
+│           └── option_menu.py  # StyledOptionMenu (CTk popup selects)
 ├── sessions/              # Recordings + transcripts + summaries
 ├── scripts/
 │   ├── launch_gui.bat     # GUI launcher (console on errors)
@@ -84,6 +90,8 @@ python -m sumarizer.main --gui
 python -m sumarizer.main
 ```
 
+Layout: sidebar (session history) + tabs Record / Results + status bar. Visual system is dark-first with Discord slate layers (`#1e1f22` / `#2b2d31` / `#313338`) and Blurple accent (`#5865f2`); see ADR-003. Theme loads from `ui/themes/sumarizer.json` via `apply_theme()` before the window is created; semantic colors (status, Stop/danger, selection) live in `ui/theme.py`. Record-tab selects use `StyledOptionMenu` (custom CTk popup; see ADR-004) instead of native `tk.Menu`.
+
 ### Desktop launcher
 
 After venv + `pip install -e .`:
@@ -115,6 +123,7 @@ The artifact packages **Python code + libraries**, not a fully offline ML applia
 | Incomplete hidden imports / datas | `sumarizer.spec` | Collect customtkinter assets; add pyannote, faster_whisper, ctranslate2, torch hooks |
 | `console=False` hides crashes | EXE | Debug builds with `console=True` or file logging |
 | Huge binary size | build | Expect multi-GB; exclude CUDA when CPU-only |
+| Theme JSON not bundled | `sumarizer.spec` | Add `datas` for `ui/themes/sumarizer.json` (see ADR-003) |
 
 Write an ADR when implementing (onedir vs onefile, data next to exe, external deps). Optional: `scripts/build_exe.bat`. Smoke-test GUI, env discovery, and a short pipeline on the artifact.
 

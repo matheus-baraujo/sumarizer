@@ -12,19 +12,30 @@ from sumarizer.config import PROJECT_ROOT, get_settings
 from sumarizer.storage import export_session, list_sessions, load_session, run_full_pipeline
 from sumarizer.ui.record_tab import RecordTab
 from sumarizer.ui.results_tab import ResultsTab
+from sumarizer.ui.theme import (
+    ACCENT,
+    BG_HOVER,
+    BG_SELECTED,
+    BG_SIDEBAR,
+    SECONDARY_BTN,
+    TEXT_MUTED,
+    TEXT_PRIMARY,
+    apply_theme,
+    status_bar_color,
+    status_color,
+)
 
 
 class SumarizerApp(ctk.CTk):
     def __init__(self) -> None:
         super().__init__()
-        self.title("Sumarizer — RPG Session Recorder")
+        self.title("Sumarizer - session recorder")
         self.geometry("1100x720")
-        ctk.set_appearance_mode("dark")
-        ctk.set_default_color_theme("blue")
 
         self._recorder: AudioRecorder | None = None
         self._current_session_id: str | None = None
         self._processing = False
+        self._session_rows: dict[str, ctk.CTkFrame] = {}
 
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -46,24 +57,30 @@ class SumarizerApp(ctk.CTk):
             self.record_tab.set_recording_state(False)
 
     def _build_sidebar(self) -> None:
-        sidebar = ctk.CTkFrame(self, width=240)
-        sidebar.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
+        sidebar = ctk.CTkFrame(self, width=240, fg_color=BG_SIDEBAR, corner_radius=8)
+        sidebar.grid(row=0, column=0, sticky="nsew", padx=(8, 4), pady=8)
+        sidebar.grid_propagate(False)
         sidebar.grid_rowconfigure(2, weight=1)
+        sidebar.grid_columnconfigure(0, weight=1)
 
-        ctk.CTkLabel(sidebar, text="Sessions", font=ctk.CTkFont(size=16, weight="bold")).grid(
-            row=0, column=0, padx=10, pady=(10, 5), sticky="w"
+        ctk.CTkLabel(
+            sidebar,
+            text="Sessions",
+            font=ctk.CTkFont(size=16, weight="bold"),
+            text_color=TEXT_PRIMARY,
+        ).grid(row=0, column=0, padx=12, pady=(12, 8), sticky="w")
+
+        self.session_list = ctk.CTkScrollableFrame(sidebar, fg_color=BG_SIDEBAR)
+        self.session_list.grid(row=2, column=0, sticky="nsew", padx=8, pady=4)
+
+        refresh_btn = ctk.CTkButton(
+            sidebar, text="Refresh", command=self.refresh_sessions, **SECONDARY_BTN
         )
-
-        self.session_list = ctk.CTkScrollableFrame(sidebar)
-        self.session_list.grid(row=2, column=0, sticky="nsew", padx=8, pady=8)
-
-        ctk.CTkButton(sidebar, text="Refresh", command=self.refresh_sessions).grid(
-            row=3, column=0, padx=10, pady=8, sticky="ew"
-        )
+        refresh_btn.grid(row=3, column=0, padx=12, pady=12, sticky="ew")
 
     def _build_main_area(self) -> None:
         self.tabs = ctk.CTkTabview(self)
-        self.tabs.grid(row=0, column=1, sticky="nsew", padx=10, pady=10)
+        self.tabs.grid(row=0, column=1, sticky="nsew", padx=(4, 8), pady=8)
 
         record_frame = self.tabs.add("Record")
         record_frame.grid_columnconfigure(0, weight=1)
@@ -87,29 +104,81 @@ class SumarizerApp(ctk.CTk):
             on_rename_speaker=self.rename_speaker,
         )
 
-        self.status_label = ctk.CTkLabel(self, text="Ready", anchor="w")
+        self.status_label = ctk.CTkLabel(
+            self, text="Ready", anchor="w", text_color=TEXT_MUTED
+        )
         self.status_label.grid(row=1, column=0, columnspan=2, sticky="ew", padx=12, pady=(0, 8))
 
     def set_status(self, text: str) -> None:
-        self.status_label.configure(text=text)
+        self.status_label.configure(text=text, text_color=status_bar_color(text))
+
+    def _style_session_row(self, session_id: str, row: ctk.CTkFrame) -> None:
+        selected = session_id == self._current_session_id
+        if selected:
+            row.configure(fg_color=BG_SELECTED, border_width=1, border_color=ACCENT)
+        else:
+            row.configure(fg_color=BG_SIDEBAR, border_width=0)
+
+    def _highlight_selected_session(self) -> None:
+        for sid, row in self._session_rows.items():
+            self._style_session_row(sid, row)
+
+    def _bind_row_click(self, widget: ctk.CTkBaseClass, session_id: str) -> None:
+        widget.bind("<Button-1>", lambda _e, sid=session_id: self.select_session(sid))
 
     def refresh_sessions(self) -> None:
         for widget in self.session_list.winfo_children():
             widget.destroy()
+        self._session_rows.clear()
 
-        sessions = list_sessions()
-        for meta in sessions:
-            label = f"{meta.title}\n{meta.status.value}"
-            btn = ctk.CTkButton(
+        for meta in list_sessions():
+            row = ctk.CTkFrame(
                 self.session_list,
-                text=label,
-                anchor="w",
-                command=lambda sid=meta.id: self.select_session(sid),
+                corner_radius=8,
+                fg_color=BG_SIDEBAR,
+                cursor="hand2",
             )
-            btn.pack(fill="x", pady=4)
+            row.pack(fill="x", pady=3)
+            row.grid_columnconfigure(0, weight=1)
+
+            title = ctk.CTkLabel(
+                row,
+                text=meta.title,
+                anchor="w",
+                text_color=TEXT_PRIMARY,
+                font=ctk.CTkFont(size=13, weight="bold"),
+            )
+            title.grid(row=0, column=0, sticky="ew", padx=10, pady=(8, 0))
+
+            status = ctk.CTkLabel(
+                row,
+                text=meta.status.value,
+                anchor="w",
+                text_color=status_color(meta.status),
+                font=ctk.CTkFont(size=12),
+            )
+            status.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 8))
+
+            for w in (row, title, status):
+                self._bind_row_click(w, meta.id)
+                w.bind(
+                    "<Enter>",
+                    lambda _e, r=row, sid=meta.id: r.configure(
+                        fg_color=BG_SELECTED if sid == self._current_session_id else BG_HOVER
+                    ),
+                )
+                w.bind(
+                    "<Leave>",
+                    lambda _e, sid=meta.id, r=row: self._style_session_row(sid, r),
+                )
+
+            self._session_rows[meta.id] = row
+
+        self._highlight_selected_session()
 
     def select_session(self, session_id: str) -> None:
         self._current_session_id = session_id
+        self._highlight_selected_session()
         try:
             session = load_session(session_id)
         except Exception as exc:
@@ -189,6 +258,7 @@ class SumarizerApp(ctk.CTk):
         self.select_session(session_id)
         if error:
             messagebox.showerror("Processing failed", error)
+            self.set_status(f"Error: {error}")
         else:
             self.set_status("Processing complete")
 
@@ -215,5 +285,6 @@ class SumarizerApp(ctk.CTk):
 
 def run_app() -> None:
     get_settings()
+    apply_theme()
     app = SumarizerApp()
     app.mainloop()
