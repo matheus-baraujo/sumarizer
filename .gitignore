@@ -1,0 +1,11 @@
+.cursor/
+.venv/
+/sessions/
+.env.local
+.cache/
+sessions/
+__pycache__/
+*.pyc
+*.pyo
+dist/
+build/
