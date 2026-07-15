@@ -52,6 +52,16 @@ python scripts/smoke_test.py
 python -m sumarizer.main
 ```
 
+### Desktop shortcut
+
+After the Quick start (venv + `pip install -e .`):
+
+1. Double-click [`scripts/launch_gui.vbs`](scripts/launch_gui.vbs) (no console flash) or [`scripts/launch_gui.bat`](scripts/launch_gui.bat) (shows console on errors).
+2. Create a shortcut: right-click the `.vbs` → **Send to → Desktop (create shortcut)**, or pin it to the Start Menu.
+3. Optional: rename the shortcut to **Sumarizer**.
+
+The launcher runs from the project root so `.env.local` and `sessions/` resolve correctly.
+
 ### CLI
 
 ```bash
@@ -64,18 +74,20 @@ sumarizer rename-speaker <id> SPEAKER_00 DM
 
 ## Project docs
 
-- [docs/PROJECT.md](docs/PROJECT.md) — architecture and configuration
+- [docs/PROJECT.md](docs/PROJECT.md) — architecture, launcher, and future `.exe` roadmap
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — change history
 - [docs/ADR/](docs/ADR/) — architecture decisions
 
-## Build executable (optional)
+## Build executable (future)
+
+A [`sumarizer.spec`](sumarizer.spec) exists, but a reliable Windows `.exe` is **not ready yet**. Prefer the desktop shortcut above for daily use.
+
+When packaging later, see **Future executable build** in [docs/PROJECT.md](docs/PROJECT.md) (frozen `PROJECT_ROOT`, prefer `onedir`, external FFmpeg/Ollama/HF still required). Tentative commands:
 
 ```bash
 pip install pyinstaller
 pyinstaller sumarizer.spec
 ```
-
-Output: `dist/Sumarizer.exe`
 
 ## License
 

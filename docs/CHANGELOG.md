@@ -5,6 +5,8 @@ All notable changes to Sumarizer are documented here.
 ## [Unreleased]
 
 ### Added
+- Desktop GUI launchers without typing in a prompt (`scripts/launch_gui.bat`, `scripts/launch_gui.vbs`)
+- Future PyInstaller `.exe` roadmap documented under PROJECT.md (frozen paths, onedir, external deps)
 - Transcription language selector on Record tab (en/pt/es/fr/auto) persisted per session (`src/sumarizer/ui/record_tab.py`, `src/sumarizer/models/session.py`)
 - WhisperX `auto` maps to `None` for language detection (`src/sumarizer/pipeline/transcribe.py`)
 - ADR-002: per-session STT language vs env (`docs/ADR/002-session-transcription-language.md`)

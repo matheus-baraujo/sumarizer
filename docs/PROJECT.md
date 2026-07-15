@@ -32,10 +32,14 @@ All processing runs on-device. No paid APIs.
 
 ```
 Sumarizer/
-├── src/sumarizer/       # Application code
+├── src/sumarizer/         # Application code
 ├── sessions/              # Recordings + transcripts + summaries
-├── scripts/smoke_test.py
+├── scripts/
+│   ├── launch_gui.bat     # GUI launcher (console on errors)
+│   ├── launch_gui.vbs     # GUI launcher (no console; use for shortcuts)
+│   └── smoke_test.py
 ├── docs/                  # Project documentation
+├── sumarizer.spec         # PyInstaller stub (not production-ready)
 └── .cache/                # ML model caches (HF, torch)
 ```
 
@@ -80,12 +84,54 @@ python -m sumarizer.main --gui
 python -m sumarizer.main
 ```
 
+### Desktop launcher
+
+After venv + `pip install -e .`:
+
+- `scripts/launch_gui.vbs` — prefer for Desktop / Start Menu shortcuts (no console flash)
+- `scripts/launch_gui.bat` — same run; keeps a console open if launch fails
+
+Both scripts set the working directory to the project root so `PROJECT_ROOT` in `src/sumarizer/config.py` finds `.env.local` and `sessions/`. The `.bat` prefers `.venv\Scripts\python.exe`, then `py -3.12`, then `python`.
+
+## Future executable build
+
+Daily use should stay on the venv + desktop launcher. A Windows `.exe` is only worthwhile for distributing to another machine that already has the same external stack.
+
+### External deps the `.exe` will not replace
+
+- **FFmpeg** on PATH
+- **Ollama** local (`127.0.0.1`) + model (e.g. `llama3.1:8b`)
+- **HF_TOKEN** + pyannote license (`.env.local` or env)
+- Disk for model caches (WhisperX / pyannote weights are not practical to embed)
+
+The artifact packages **Python code + libraries**, not a fully offline ML appliance.
+
+### Work required before a reliable build
+
+| Issue | Location | Future fix |
+|-------|----------|------------|
+| `PROJECT_ROOT` from `__file__` breaks when frozen | `src/sumarizer/config.py` | Detect `sys.frozen`; use `Path(sys.executable).parent` as data root (onedir) |
+| Current `onefile` + torch/whisperx | `sumarizer.spec` | Prefer **onedir** (`COLLECT`); onefile is slow/fragile for ML |
+| Incomplete hidden imports / datas | `sumarizer.spec` | Collect customtkinter assets; add pyannote, faster_whisper, ctranslate2, torch hooks |
+| `console=False` hides crashes | EXE | Debug builds with `console=True` or file logging |
+| Huge binary size | build | Expect multi-GB; exclude CUDA when CPU-only |
+
+Write an ADR when implementing (onedir vs onefile, data next to exe, external deps). Optional: `scripts/build_exe.bat`. Smoke-test GUI, env discovery, and a short pipeline on the artifact.
+
+Tentative today (not validated as production-ready):
+
+```bash
+pip install pyinstaller
+pyinstaller sumarizer.spec
+```
+
 ## Known limitations
 
 - CPU transcription is slow (~1–2x realtime with medium model)
 - Diarization accuracy drops with 6+ overlapping speakers
 - Requires FFmpeg installed on PATH
 - Python 3.14 is not supported (use 3.12 venv)
+- PyInstaller packaging is experimental; desktop launcher is the supported launch path
 
 ## Performance baseline
 
